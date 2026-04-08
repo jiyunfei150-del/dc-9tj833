@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>投放消耗原型 V3-0（直开版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="margin:0;">
+  <div id="root"></div>
+  <script type="text/babel">
+const { useState, useEffect } = React;
+
+const IconStub = ({ size = 16, className = "" }) => (
+  <span className={className} style={{ display: "inline-flex", width: size, height: size, alignItems: "center", justifyContent: "center", fontSize: Math.max(10, Math.floor(size * 0.75)), lineHeight: 1 }}>◆</span>
+);
+const LayoutDashboard = IconStub;
+const Settings = IconStub;
+const Database = IconStub;
+const Calculator = IconStub;
+const Globe = IconStub;
+const CreditCard = IconStub;
+const FileText = IconStub;
+const AlertCircle = IconStub;
+const Search = IconStub;
+const Filter = IconStub;
+const ChevronRight = IconStub;
+const ChevronDown = IconStub;
+const CheckCircle = IconStub;
+const XCircle = IconStub;
+const MoreHorizontal = IconStub;
+const ArrowRightLeft = IconStub;
+const PieChart = IconStub;
+const Save = IconStub;
+const Download = IconStub;
+const Plus = IconStub;
+const Trash2 = IconStub;
+const Layers = IconStub;
+const Coins = IconStub;
+const Sparkles = IconStub;
+const Loader2 = IconStub;
+const Bell = IconStub;
+const Menu = IconStub;
+const Gamepad2 = IconStub;
+const Landmark = IconStub;
+const Upload = IconStub;
+const RefreshCw = IconStub;
+const FileCheck = IconStub;
+const Receipt = IconStub;
+const ArrowUpRight = IconStub;
+const ClipboardList = IconStub;
+const RefreshCcw = IconStub;
+const FileBadge = IconStub;
+const Send = IconStub;
+const RotateCcw = IconStub;
+const Truck = IconStub;
+const Briefcase = IconStub;
+const ExternalLink = IconStub;
+const Copy = IconStub;
+const CheckSquare = IconStub;
+const Percent = IconStub;
+
+
+// ==========================================
+// 1. MOCK DATA (Enriched)
+// ==========================================
+
+const MOCK_MEDIA = [
+  { code: 'MEDIA_001', name: '腾讯广点通', type: '主流媒体', mode: '媒体API', status: 1 },
+  { code: 'MEDIA_002', name: '巨量引擎', type: '主流媒体', mode: '媒体API', status: 1 },
+  { code: 'MEDIA_003', name: 'Bilibili', type: '垂直渠道', mode: 'Hermes后台', status: 0 },
+];
+
+const MOCK_AGENCIES = [
+  { 
+    code: 'AG_001', name: '北京品众互动', media: '腾讯广点通', rebate: '5.00%',
+    vendors: [{ id: 'VEN_001', name: '北京品众互动网络营销技术有限公司', isDefault: true }, { id: 'VEN_001_SUB', name: '品众互动(上海)分公司', isDefault: false }]
+  },
+  { 
+    code: 'AG_002', name: '北京也就是科技', media: '巨量引擎', rebate: '3.50%',
+    vendors: [{ id: 'VEN_002', name: '北京也就是科技有限公司', isDefault: true }]
+  },
+];
+
+const MOCK_PROJECT_MAP = [
+  { name: '波克斗地主', finCode: 'FIN_001', rdEntity: '赛韵网络', opEntities: ['波克城市', '也就是科技'], priority: '1, 2' },
+  { name: '捕鱼达人', finCode: 'FIN_002', rdEntity: '赛韵网络', opEntities: ['波克城市'], priority: '1' },
+];
+
+const MOCK_ADVERTISERS = [
+  { id: 'ADV_8827192', name: '波克城市_广点通_01', media: '腾讯广点通', agency: '北京品众互动', status: 1 },
+  { id: 'ADV_1122334', name: '也就是_巨量_02', media: '巨量引擎', agency: '北京也就是科技', status: 1 },
+];
+
+const MOCK_SOURCE_DATA = [
+  { date: '2025-05-10', media: '腾讯广点通', project: '波克斗地主', agency: '北京品众互动', original: 50000, rebate: -2500, net: 47500 },
+  { date: '2025-05-10', media: '巨量引擎', project: '波克斗地主', agency: '也就是科技', original: 80000, rebate: -3000, net: 77000 },
+];
+
+const MOCK_EXCEPTIONS = [
+  { type: '未知广告主ID', summary: 'ADV_9921 映射缺失', count: 152, time: '2025-05-10 02:00', status: 'pending' },
+  { type: '项目编码匹配失败', summary: 'Hermes Project: P_NEW_01', count: 45, time: '2025-05-10 02:05', status: 'pending' },
+];
+
+const MOCK_PROV_BILLS = [
+  { period: '2025-05', media: '腾讯广点通', project: '波克斗地主', agency: '北京品众互动', original: 1500000, rebate: -75000, net: 1425000, status: '已拆分' },
+  { period: '2025-05', media: '巨量引擎', project: '波克斗地主', agency: '也就是科技', original: 2400000, rebate: -84000, net: 2316000, status: '待拆分' },
+];
+
+const MOCK_RECON_DATA = [
+  { id: 'REC_01', media: '腾讯广点通', agency: '北京品众互动', sysAmount: 1425000.00, billAmount: 1425000.00, diff: 0.00, status: 'match' },
+  { id: 'REC_02', media: '巨量引擎', agency: '也就是科技', sysAmount: 2316000.00, billAmount: 2316020.00, diff: 20.00, status: 'diff' }, 
+];
+
+const MOCK_PROV_OPS_DATA = [
+  { id: 'PO_001', period: '2025-05', project: '波克斗地主', entity: '波克城市', amount: 1425000.00, voucherNo: '-', status: 'pending', syncTime: '-', requestId: '-', failReason: '-' },
+  { id: 'PO_002', period: '2025-05', project: '波克斗地主', entity: '也就是科技', amount: 891000.00, voucherNo: 'JZ-202505-0012', status: 'pushed', syncTime: '2025-05-11 10:25:00', requestId: 'REQ-PROV-1002', failReason: '-' },
+];
+
+const MOCK_ACTUAL_OPS_DATA = [
+  { id: 'AO_001', period: '2025-05', media: '腾讯广点通', agencyCode: 'AG_001', agencyName: '北京品众互动', confirmAmount: 1425000.00, selectedVendorId: 'VEN_001', bpmStatus: 'draft', payReqNo: '-', actualVoucherNo: '-', syncTime: '-', requestId: '-', failReason: '-' },
+  { id: 'AO_002', period: '2025-05', media: '巨量引擎', agencyCode: 'AG_002', agencyName: '北京也就是科技', confirmAmount: 2316000.00, selectedVendorId: 'VEN_002', bpmStatus: 'processing', payReqNo: 'PAY_20250615_002', actualVoucherNo: '-', syncTime: '2025-05-12 11:42:00', requestId: 'REQ-BPM-2015', failReason: '-' },
+];
+
+const STATUS_META = {
+  draft: { label: '草稿', className: 'bg-gray-100 text-gray-600' },
+  pending: { label: '待处理', className: 'bg-orange-100 text-orange-700' },
+  processing: { label: '处理中', className: 'bg-blue-100 text-blue-700' },
+  done: { label: '已完成', className: 'bg-green-100 text-green-700' },
+  failed: { label: '失败', className: 'bg-red-100 text-red-700' },
+  revoked: { label: '已撤回', className: 'bg-slate-100 text-slate-600' },
+};
+
+const MOCK_SETTLEMENT_REPORT = [
+  { id: 'RPT_001', period: '2025-05', project: '波克斗地主', media: '腾讯广点通', agency: '北京品众互动', entity: '波克城市', provVoucher: 'JZ-202505-0012', actualVoucher: 'YZ-202506-0045', invoiceNo: '11002233', invoiceAmount: 1425000.00, vatAuthStatus: '已认证', payReqNo: 'PAY_001', bpmStatus: '已支付', bpmStatusColor: 'green' },
+];
+
+const MOCK_PROJECTS = [{ id: 'PROJ_001', name: '波克斗地主' }, { id: 'PROJ_002', name: '捕鱼达人' }];
+
+const MOCK_OP_LIMIT_POOLS = [
+  { id: 'ENTITY_A', name: '波克城市', priority: 1, totalLimit: 1000000.00, usedByOthers: 800000.00, currentAllocated: 150000.00, remaining: 50000.00 },
+  { id: 'ENTITY_B', name: '也就是科技', priority: 2, totalLimit: 500000.00, usedByOthers: 200000.00, currentAllocated: 50000.00, remaining: 250000.00 },
+];
+const RD_ENTITY = { id: 'ENTITY_RD', name: '赛韵网络 (研发兜底)', isCostCenter: true };
+
+const MOCK_SPLIT_ROWS = [
+  { 
+    id: 'ROW_001', projectName: '波克斗地主', media: '腾讯广点通', agency: '北京品众互动', netCost: 50000.00, 
+    allocations: [{ entityId: 'ENTITY_A', entityName: '波克城市', type: '运营', amount: 50000.00 }], 
+    status: 'normal', note: '标准分配'
+  },
+  { 
+    id: 'ROW_002', projectName: '波克斗地主', media: '巨量引擎', agency: '北京也就是科技', netCost: 80000.00, 
+    allocations: [
+      { entityId: 'ENTITY_A', entityName: '波克城市', type: '运营', amount: 50000.00 },
+      { entityId: 'ENTITY_B', entityName: '也就是科技', type: '运营', amount: 30000.00 }
+    ], 
+    status: 'warning', note: '跨运营主体'
+  },
+  { 
+    id: 'ROW_003', projectName: '波克斗地主', media: '百度信息流', agency: '百度官方', netCost: 100000.00, 
+    allocations: [
+      { entityId: 'ENTITY_B', entityName: '也就是科技', type: '运营', amount: 20000.00 },
+      { entityId: 'ENTITY_RD', entityName: '赛韵网络', type: '研发', amount: 80000.00 }
+    ], 
+    status: 'warning', note: '含研发兜底'
+  }
+];
+
+const formatCurrency = (val) => val.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+// ==========================================
+// 2. MENU STRUCTURE
+// ==========================================
+const MENU_ITEMS = [
+  {
+    key: 'domestic', label: '国内投放模块', type: 'group', icon: <Database size={16}/>,
+    children: [
+      {
+        key: 'dom_config', label: '基础配置', icon: <Settings size={16}/>,
+        children: [
+          { key: 'dom_media', label: '媒体信息管理' },
+          { key: 'dom_agency', label: '代理商与供应商' },
+          { key: 'dom_project', label: '项目与主体配置' },
+          { key: 'dom_advertiser', label: '广告主管理' },
+        ]
+      },
+      {
+        key: 'dom_datasource', label: '数据源管理', icon: <Layers size={16}/>,
+        children: [ 
+           { key: 'dom_source_list', label: '投放数据明细' },
+           { key: 'dom_source_monitor', label: '异常监控中心' },
+        ]
+      },
+      {
+        key: 'dom_settlement_prov', label: '结算中心-暂估', icon: <FileText size={16}/>,
+        children: [
+          { key: 'dom_prov_bill', label: '月度暂估账单' },
+          { key: 'dom_prov_split', label: '暂估主体拆分', isCore: true }, 
+          { key: 'dom_prov_ops', label: '暂估操作(推送)', isNew: true }, 
+        ]
+      },
+      {
+        key: 'dom_settlement_actual', label: '结算中心-实际', icon: <FileCheck size={16}/>,
+        children: [
+          { key: 'dom_actual_recon', label: '月度账单对账' },
+          { key: 'dom_actual_split', label: '实际付款拆分' },
+          { key: 'dom_actual_ops', label: '结算操作(请款)', isNew: true }, 
+          { key: 'dom_settlement_report', label: '结算查询报表' }, 
+        ]
+      }
+    ]
+  },
+  { key: 'overseas', label: '海外投放模块', type: 'group', icon: <Globe size={16}/>, children: [] }
+];
+
+// ==========================================
+// 3. MAIN COMPONENT
+// ==========================================
+
+function SettlementSystemFinal() {
+  const [activePage, setActivePage] = useState('dom_agency'); // Set to Agency to verify rebate fix
+  const [expandedMenus, setExpandedMenus] = useState(['domestic', 'dom_config']); 
+
+  // State
+  const [provOpsData, setProvOpsData] = useState(MOCK_PROV_OPS_DATA);
+  const [actualOpsData, setActualOpsData] = useState(MOCK_ACTUAL_OPS_DATA);
+  const [agencyData, setAgencyData] = useState(MOCK_AGENCIES);
+  const [reconData, setReconData] = useState(MOCK_RECON_DATA);
+  const [sourceData, setSourceData] = useState(MOCK_SOURCE_DATA);
+  const [selectedProject, setSelectedProject] = useState('PROJ_001');
+  const [opPools, setOpPools] = useState(MOCK_OP_LIMIT_POOLS);
+  const [rows, setRows] = useState(MOCK_SPLIT_ROWS);
+  const [expandedRowId, setExpandedRowId] = useState('ROW_002'); 
+  
+  // UI State
+  const [showAIModal, setShowAIModal] = useState(false);
+  const [showRawDrawer, setShowRawDrawer] = useState(false);
+  const [showRebateModal, setShowRebateModal] = useState(false);
+  const [showVendorModal, setShowVendorModal] = useState(false);
+  const [showReceiptDrawer, setShowReceiptDrawer] = useState(false);
+  const [selectedAgency, setSelectedAgency] = useState(null);
+  const [selectedRawData, setSelectedRawData] = useState(null);
+  const [selectedReceipt, setSelectedReceipt] = useState(null);
+  const [aiInputText, setAiInputText] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [invalidRows, setInvalidRows] = useState([]);
+  const [latestTask, setLatestTask] = useState(null);
+  const [confirmState, setConfirmState] = useState({ open: false, title: '', content: '', onConfirm: null });
+  const [toast, setToast] = useState(null);
+  const [rebateForm, setRebateForm] = useState({ rebate: '', endDate: '2025-12-31' });
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const toggleMenu = (key) => {
+    if (expandedMenus.includes(key)) {
+      setExpandedMenus(expandedMenus.filter(k => k !== key));
+    } else {
+      setExpandedMenus([...expandedMenus, key]);
+    }
+  };
+
+  const notify = (message, type = 'success') => {
+    setToast({ message, type, id: Date.now() });
+  };
+
+  const normalizeStatus = (raw) => {
+    if (raw === 'pushed') return 'done';
+    if (raw === 'pending') return 'pending';
+    if (raw === 'processing') return 'processing';
+    if (raw === 'draft') return 'draft';
+    if (raw === 'done') return 'done';
+    if (raw === 'revoked') return 'revoked';
+    if (raw === 'failed') return 'failed';
+    return 'pending';
+  };
+
+  const renderStatusTag = (rawStatus) => {
+    const key = normalizeStatus(rawStatus);
+    const meta = STATUS_META[key] || STATUS_META.pending;
+    return <span className={`px-2 py-0.5 rounded text-[10px] ${meta.className}`}>{meta.label}</span>;
+  };
+
+  const openConfirm = (title, content, onConfirm) => {
+    setConfirmState({ open: true, title, content, onConfirm });
+  };
+
+  const closeConfirm = () => {
+    setConfirmState({ open: false, title: '', content: '', onConfirm: null });
+  };
+
+  const runConfirmedAction = () => {
+    if (typeof confirmState.onConfirm === 'function') {
+      confirmState.onConfirm();
+    }
+    closeConfirm();
+  };
+
+  const writeLatestTask = (taskName, total = 1, success = 1, fail = 0) => {
+    setLatestTask({
+      taskName,
+      operator: '管理员',
+      runAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+      total,
+      success,
+      fail,
+    });
+  };
+
+  const openRawDrawer = (row) => {
+    setSelectedRawData(row);
+    setShowRawDrawer(true);
+  };
+
+  const openReceiptDrawer = (payload) => {
+    setSelectedReceipt(payload);
+    setShowReceiptDrawer(true);
+  };
+
+  const openRebateModal = (agency) => {
+    setSelectedAgency(agency);
+    setRebateForm({ rebate: agency.rebate, endDate: '2025-12-31' });
+    setShowRebateModal(true);
+  };
+
+  const saveRebatePolicy = () => {
+    if (!selectedAgency) return;
+    if (!rebateForm.rebate.trim()) {
+      notify('请先输入返点比例', 'warning');
+      return;
+    }
+    setAgencyData(prev => prev.map(item => item.code === selectedAgency.code ? { ...item, rebate: rebateForm.rebate } : item));
+    setSelectedAgency(prev => prev ? { ...prev, rebate: rebateForm.rebate } : prev);
+    setShowRebateModal(false);
+    notify(`已更新 ${selectedAgency.name} 的返点比例`, 'success');
+  };
+
+  const openVendorModal = (agency) => {
+    setSelectedAgency(agency);
+    setShowVendorModal(true);
+  };
+
+  const handleConfigAction = (label) => {
+    notify(`${label} 功能已触发（原型态）`, 'success');
+  };
+
+  // --- Logic Functions ---
+  const handleAutoAllocate = () => {
+    let newRows = rows.map(r => ({ ...r, allocations: [] }));
+    let tempPools = JSON.parse(JSON.stringify(opPools)); 
+    const rdPool = RD_ENTITY;
+    newRows.forEach(row => {
+      let remaining = row.netCost;
+      let poolA = tempPools.find(p => p.id === 'ENTITY_A');
+      if (poolA && poolA.remaining > 0) {
+        let alloc = Math.min(remaining, poolA.remaining);
+        row.allocations.push({ entityId: poolA.id, entityName: poolA.name.split(' ')[0], type: '运营', amount: alloc });
+        poolA.remaining -= alloc; remaining -= alloc;
+      }
+      if (remaining > 0) {
+        let poolB = tempPools.find(p => p.id === 'ENTITY_B');
+        if (poolB && poolB.remaining > 0) {
+           let alloc = Math.min(remaining, poolB.remaining);
+           row.allocations.push({ entityId: poolB.id, entityName: poolB.name.split(' ')[0], type: '运营', amount: alloc });
+           poolB.remaining -= alloc; remaining -= alloc;
+        }
+      }
+      if (remaining > 0) {
+        row.allocations.push({ entityId: rdPool.id, entityName: rdPool.name.split(' ')[0], type: '研发', amount: remaining });
+      }
+    });
+    setRows(newRows);
+    notify('智能分配策略已执行', 'success');
+  };
+
+  const handleAllocationChange = (rowId, allocIdx, field, value) => {
+    const newRows = rows.map(row => {
+      if (row.id !== rowId) return row;
+      const newAllocs = [...row.allocations];
+      if (field === 'entityId') {
+        const allPools = [...opPools, RD_ENTITY];
+        const selectedPool = allPools.find(p => p.id === value);
+        newAllocs[allocIdx] = { ...newAllocs[allocIdx], entityId: value, entityName: selectedPool.name.split(' ')[0], type: selectedPool.isCostCenter ? '研发' : '运营' };
+      } else if (field === 'amount') {
+        newAllocs[allocIdx].amount = parseFloat(value) || 0;
+      }
+      return { ...row, allocations: newAllocs };
+    });
+    setRows(newRows);
+  };
+
+  const handleAddAllocation = (rowId) => {
+    const newRows = rows.map(row => {
+      if (row.id !== rowId) return row;
+      const defaultPool = opPools[0];
+      return { ...row, allocations: [...row.allocations, { entityId: defaultPool.id, entityName: defaultPool.name.split(' ')[0], type: '运营', amount: 0 }] };
+    });
+    setRows(newRows);
+  };
+
+  const handleDeleteAllocation = (rowId, allocIdx) => {
+    const newRows = rows.map(row => {
+      if (row.id !== rowId) return row;
+      const newAllocs = row.allocations.filter((_, idx) => idx !== allocIdx);
+      return { ...row, allocations: newAllocs };
+    });
+    setRows(newRows);
+  };
+
+  useEffect(() => {
+    const updatedPools = opPools.map(pool => {
+      const totalAllocatedInTable = rows.reduce((sum, row) => {
+        const alloc = row.allocations.find(a => a.entityId === pool.id);
+        return sum + (alloc ? alloc.amount : 0);
+      }, 0);
+      const remaining = pool.totalLimit - pool.usedByOthers - totalAllocatedInTable;
+      return { ...pool, currentAllocated: totalAllocatedInTable, remaining: remaining };
+    });
+    if (JSON.stringify(updatedPools) !== JSON.stringify(opPools)) setOpPools(updatedPools);
+  }, [rows]);
+
+  const handlePushVoucher = (id) => {
+    setProvOpsData(prev => prev.map(item => item.id === id ? { ...item, status: 'pushed', voucherNo: 'JZ-' + Date.now().toString().slice(-6), syncTime: new Date().toLocaleString('zh-CN', { hour12: false }), requestId: `REQ-PROV-${Math.floor(Math.random() * 9000 + 1000)}`, failReason: '-' } : item));
+    writeLatestTask('推送金蝶', 1, 1, 0);
+    notify('推送成功', 'success');
+  };
+
+  const handleRevokeVoucher = (id) => {
+    setProvOpsData(prev => prev.map(item => item.id === id ? { ...item, status: 'revoked', voucherNo: '-', syncTime: new Date().toLocaleString('zh-CN', { hour12: false }), requestId: `REQ-PROV-REVOKE-${Math.floor(Math.random() * 9000 + 1000)}` } : item));
+    writeLatestTask('撤回金蝶凭证', 1, 1, 0);
+    notify('暂估凭证已撤回', 'warning');
+  };
+
+  const handleInitiateBPM = (id) => {
+    setActualOpsData(prev => prev.map(item => item.id === id ? { ...item, bpmStatus: 'processing', payReqNo: 'PAY_' + Math.floor(Math.random()*1000), syncTime: new Date().toLocaleString('zh-CN', { hour12: false }), requestId: `REQ-BPM-${Math.floor(Math.random() * 9000 + 1000)}`, failReason: '-' } : item));
+    writeLatestTask('发起请款', 1, 1, 0);
+    notify('BPM 流程已发起', 'success');
+  };
+
+  const handleReconAction = (id, action) => {
+    if (action === 'process') {
+      setReconData(prev => prev.map(item => item.id === id ? { ...item, diff: 0, billAmount: item.sysAmount, status: 'match' } : item));
+      notify('差异已处理并平账', 'success');
+      return;
+    }
+    notify('已打开对账详情（原型态）', 'success');
+  };
+
+  const validateSplitRows = () => {
+    const invalid = rows.filter((row) => {
+      const totalAllocated = row.allocations.reduce((sum, a) => sum + a.amount, 0);
+      const hasNegative = row.allocations.some((a) => Number(a.amount) < 0);
+      const hasPrecisionError = row.allocations.some((a) => Math.round(Number(a.amount) * 100) / 100 !== Number(a.amount));
+      const mismatch = Math.abs(totalAllocated - row.netCost) > 0.01;
+      return hasNegative || hasPrecisionError || mismatch;
+    }).map((row) => row.id);
+    return invalid;
+  };
+
+  const handleGenerateFromSplit = (type) => {
+    const invalid = validateSplitRows();
+    setInvalidRows(invalid);
+    if (invalid.length > 0) {
+      setExpandedRowId(invalid[0]);
+      notify(`存在 ${invalid.length} 行校验失败，已自动定位`, 'warning');
+      return;
+    }
+    writeLatestTask(type === 'prov' ? '生成暂估凭证' : '生成付款申请单', rows.length, rows.length, 0);
+    notify(type === 'prov' ? '已生成暂估凭证（模拟）' : '已生成付款申请单（模拟）', 'success');
+  };
+
+  const handleOneClickBalance = () => {
+    if (!expandedRowId) {
+      notify('请先展开一条待处理行', 'warning');
+      return;
+    }
+    setRows((prev) => prev.map((row) => {
+      if (row.id !== expandedRowId || row.allocations.length === 0) return row;
+      const total = row.allocations.reduce((sum, a) => sum + a.amount, 0);
+      const diff = Number((row.netCost - total).toFixed(2));
+      if (Math.abs(diff) < 0.01) return row;
+      const targetIndex = row.allocations.findIndex((a) => a.entityId !== RD_ENTITY.id);
+      const fixIndex = targetIndex >= 0 ? targetIndex : 0;
+      const nextAllocs = row.allocations.map((alloc, idx) => idx === fixIndex ? { ...alloc, amount: Number((alloc.amount + diff).toFixed(2)) } : alloc);
+      return { ...row, allocations: nextAllocs };
+    }));
+    notify('已执行一键补差', 'success');
+  };
+
+  const handleSourceSearch = () => {
+    if (!searchKeyword.trim()) {
+      setSourceData(MOCK_SOURCE_DATA);
+      notify('已重置为全部数据', 'success');
+      return;
+    }
+    const key = searchKeyword.trim().toLowerCase();
+    const filtered = MOCK_SOURCE_DATA.filter(item =>
+      item.media.toLowerCase().includes(key)
+      || item.project.toLowerCase().includes(key)
+      || item.agency.toLowerCase().includes(key)
+      || item.date.toLowerCase().includes(key)
+    );
+    setSourceData(filtered);
+    notify(`检索完成，匹配 ${filtered.length} 条`, 'success');
+  };
+
+  const handleAIParse = () => {
+    if (!aiInputText.trim()) {
+      notify('请先输入待解析文本', 'warning');
+      return;
+    }
+    notify('AI 解析完成（原型模拟）', 'success');
+    setShowAIModal(false);
+  };
+
+  const handleSyncBPM = () => {
+    setIsSyncing(true);
+    setTimeout(() => { setIsSyncing(false); writeLatestTask('同步 BPM 状态', actualOpsData.length, actualOpsData.length, 0); notify('BPM 状态同步完成', 'success'); }, 1000);
+  }
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 1800);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // ==========================================
+  // 4. PAGE RENDERERS
+  // ==========================================
+
+  // --- A. Config Pages ---
+  const renderConfigContent = () => (
+    <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300">
+        <div className="flex justify-between items-center mb-4">
+           <h3 className="font-bold text-gray-700">
+             {activePage === 'dom_media' ? '媒体信息管理' : activePage === 'dom_agency' ? '代理商与供应商' : activePage === 'dom_project' ? '项目与主体配置' : '广告主管理'}
+           </h3>
+           <button className="btn-primary" onClick={() => handleConfigAction('新增')}><Plus size={14}/> 新增</button>
+        </div>
+        
+        {activePage === 'dom_media' && (
+          <table className="w-full text-sm text-left border border-gray-200">
+            <thead className="bg-[#fafafa] text-gray-600"><tr><th className="px-4 py-3">编码</th><th className="px-4 py-3">名称</th><th className="px-4 py-3">类型</th><th className="px-4 py-3">接入方式</th><th className="px-4 py-3 text-center">操作</th></tr></thead>
+            <tbody className="divide-y divide-gray-200">{MOCK_MEDIA.map(m => <tr key={m.code} className="hover:bg-[#f0f9ff]"><td className="px-4 py-3 font-mono text-gray-500">{m.code}</td><td className="px-4 py-3">{m.name}</td><td className="px-4 py-3">{m.type}</td><td className="px-4 py-3"><span className="tag-blue">{m.mode}</span></td><td className="px-4 py-3 text-center text-[#1890ff] cursor-pointer hover:underline" onClick={() => handleConfigAction(`编辑媒体 ${m.name}`)}>编辑</td></tr>)}</tbody>
+          </table>
+        )}
+
+        {/* AGENCY TABLE (FIXED: Added Rebate Column) */}
+        {activePage === 'dom_agency' && (
+          <table className="w-full text-sm text-left border border-gray-200">
+            <thead className="bg-[#fafafa] text-gray-600">
+              <tr>
+                <th className="px-4 py-3">代理商</th>
+                <th className="px-4 py-3">合作媒体</th>
+                <th className="px-4 py-3">当前返点</th>
+                <th className="px-4 py-3">绑定供应商 (Default*)</th>
+                <th className="px-4 py-3 text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {agencyData.map(a => (
+                <tr key={a.code} className="hover:bg-[#f0f9ff]">
+                  <td className="px-4 py-3 font-medium">
+                    <div>{a.name}</div>
+                    <div className="text-xs text-gray-400 font-mono">{a.code}</div>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{a.media}</td>
+                  <td className="px-4 py-3 font-bold text-green-600 flex items-center gap-1"><Percent size={12}/> {a.rebate}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col gap-1">
+                      {a.vendors.map(v => (
+                        <span key={v.id} className={`text-xs px-2 py-1 rounded border ${v.isDefault ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-gray-50 text-gray-500'}`}>
+                          {v.name} {v.isDefault && '(默认)'}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-center space-x-3 text-[#1890ff]">
+                    <span className="cursor-pointer hover:underline" onClick={() => openRebateModal(a)}>返点配置</span>
+                    <span className="cursor-pointer hover:underline" onClick={() => openVendorModal(a)}>供应商配置</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {activePage === 'dom_project' && (
+          <table className="w-full text-sm text-left border border-gray-200">
+            <thead className="bg-[#fafafa] text-gray-600"><tr><th className="px-4 py-3">项目名称</th><th className="px-4 py-3">财务编码</th><th className="px-4 py-3">兜底主体</th><th className="px-4 py-3">运营主体</th><th className="px-4 py-3 text-center">操作</th></tr></thead>
+            <tbody className="divide-y divide-gray-200">{MOCK_PROJECT_MAP.map((p,i) => <tr key={i} className="hover:bg-[#f0f9ff]"><td className="px-4 py-3 font-medium">{p.name}</td><td className="px-4 py-3 font-mono text-gray-500">{p.finCode}</td><td className="px-4 py-3"><span className="tag-gray">{p.rdEntity}</span></td><td className="px-4 py-3 text-gray-600">{p.opEntities.join(', ')}</td><td className="px-4 py-3 text-center text-[#1890ff] cursor-pointer hover:underline" onClick={() => handleConfigAction(`配置项目 ${p.name}`)}>配置</td></tr>)}</tbody>
+          </table>
+        )}
+
+        {activePage === 'dom_advertiser' && (
+          <table className="w-full text-sm text-left border border-gray-200">
+            <thead className="bg-[#fafafa] text-gray-600"><tr><th className="px-4 py-3">ID</th><th className="px-4 py-3">名称</th><th className="px-4 py-3">媒体</th><th className="px-4 py-3">代理商</th><th className="px-4 py-3 text-center">操作</th></tr></thead>
+            <tbody className="divide-y divide-gray-200">{MOCK_ADVERTISERS.map(a => <tr key={a.id} className="hover:bg-[#f0f9ff]"><td className="px-4 py-3 font-mono text-gray-500">{a.id}</td><td className="px-4 py-3">{a.name}</td><td className="px-4 py-3">{a.media}</td><td className="px-4 py-3 text-gray-500">{a.agency}</td><td className="px-4 py-3 text-center text-[#1890ff] cursor-pointer hover:underline" onClick={() => handleConfigAction(`编辑广告主 ${a.name}`)}>编辑</td></tr>)}</tbody>
+          </table>
+        )}
+    </div>
+  );
+
+  // --- B. Data Source Pages ---
+  const renderDataSource = () => {
+    if (activePage === 'dom_source_monitor') return (
+      <div className="space-y-4 animate-in fade-in zoom-in duration-300">
+         <div className="grid grid-cols-3 gap-4">
+           <div className="bg-white p-4 rounded shadow-sm border-l-4 border-red-500"><div className="text-gray-500 text-xs uppercase font-bold">待处理异常</div><div className="text-2xl font-bold text-red-600 mt-1">3 <span className="text-sm font-normal text-gray-400">组</span></div></div>
+           <div className="bg-white p-4 rounded shadow-sm border-l-4 border-green-500"><div className="text-gray-500 text-xs uppercase font-bold">今日已修复</div><div className="text-2xl font-bold text-green-600 mt-1">1,240 <span className="text-sm font-normal text-gray-400">条</span></div></div>
+         </div>
+         <div className="bg-white rounded shadow-sm p-4"><h3 className="font-bold text-gray-700 mb-4">异常列表</h3>
+           <table className="w-full text-sm text-left border border-gray-200"><thead className="bg-[#fafafa]"><tr><th className="p-3">类型</th><th className="p-3">摘要</th><th className="p-3">时间</th><th className="p-3">状态</th></tr></thead><tbody>{MOCK_EXCEPTIONS.map((e,i)=><tr key={i} className="hover:bg-red-50"><td className="p-3 text-red-600 font-medium">{e.type}</td><td className="p-3">{e.summary}</td><td className="p-3 text-gray-500">{e.time}</td><td className="p-3 text-orange-500">{e.status}</td></tr>)}</tbody></table>
+         </div>
+      </div>
+    );
+
+    return (
+      <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300">
+        <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-gray-700">投放数据明细 (标准层)</h3><div className="flex gap-2"><input className="input-std pl-2" placeholder="搜索媒体/项目/代理商/日期" value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleSourceSearch(); }}/><button className="btn-primary" onClick={handleSourceSearch}><Search size={14}/></button><button className="btn-white" onClick={() => setShowAIModal(true)}><Sparkles size={14}/> AI导入</button></div></div>
+        <table className="w-full text-sm text-left border border-gray-200">
+          <thead className="bg-[#fafafa] text-gray-600"><tr><th className="px-4 py-3">日期</th><th className="px-4 py-3">媒体</th><th className="px-4 py-3">项目</th><th className="px-4 py-3">代理商</th><th className="px-4 py-3 text-right">消耗</th><th className="px-4 py-3 text-right">净消耗</th><th className="px-4 py-3 text-center">操作</th></tr></thead>
+          <tbody className="divide-y divide-gray-200">{sourceData.map((d, i) => <tr key={i} className="hover:bg-[#f0f9ff]"><td className="px-4 py-3 text-gray-500">{d.date}</td><td className="px-4 py-3">{d.media}</td><td className="px-4 py-3">{d.project}</td><td className="px-4 py-3 text-gray-500">{d.agency}</td><td className="px-4 py-3 text-right font-mono">{formatCurrency(d.original)}</td><td className="px-4 py-3 text-right font-mono font-bold">{formatCurrency(d.net)}</td><td className="px-4 py-3 text-center text-[#1890ff] cursor-pointer hover:underline" onClick={() => openRawDrawer(d)}>源数据</td></tr>)}</tbody>
+        </table>
+      </div>
+    );
+  };
+
+  // --- C. Settlement Pages ---
+  const renderProvBill = () => (
+    <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300 flex-1">
+       <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-gray-800 flex items-center gap-2"><FileText size={18} className="text-[#1890ff]"/> 月度暂估账单</h3><div className="flex gap-2"><input type="month" className="input-std" defaultValue="2025-05"/><button className="btn-primary"><Search size={14}/> 查询</button></div></div>
+       <table className="w-full text-sm text-left border border-gray-200">
+          <thead className="bg-[#fafafa] text-gray-600"><tr><th className="px-4 py-3">期间</th><th className="px-4 py-3">媒体</th><th className="px-4 py-3">项目</th><th className="px-4 py-3">代理商</th><th className="px-4 py-3 text-right">原始消耗</th><th className="px-4 py-3 text-right">返点</th><th className="px-4 py-3 text-right">暂估净额</th><th className="px-4 py-3 text-center">状态</th><th className="px-4 py-3 text-center">操作</th></tr></thead>
+          <tbody className="divide-y divide-gray-200">{MOCK_PROV_BILLS.map((b, i) => <tr key={i} className="hover:bg-[#f0f9ff]"><td className="px-4 py-3 font-medium">{b.period}</td><td className="px-4 py-3">{b.media}</td><td className="px-4 py-3">{b.project}</td><td className="px-4 py-3 text-gray-500">{b.agency}</td><td className="px-4 py-3 text-right font-mono text-gray-600">{formatCurrency(b.original)}</td><td className="px-4 py-3 text-right font-mono text-green-600">{formatCurrency(b.rebate)}</td><td className="px-4 py-3 text-right font-mono font-bold">{formatCurrency(b.net)}</td><td className="px-4 py-3 text-center"><span className={`px-2 py-0.5 rounded text-xs ${b.status === '已拆分' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>{b.status}</span></td><td className="px-4 py-3 text-center text-[#1890ff] cursor-pointer hover:underline" onClick={() => setActivePage('dom_prov_split')}>{b.status === '待拆分' ? '去拆分' : '查看'}</td></tr>)}</tbody>
+       </table>
+    </div>
+  );
+
+  const renderActualRecon = () => (
+    <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300 flex-1">
+       <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-gray-800 flex items-center gap-2"><RefreshCw size={18} className="text-[#1890ff]"/> 月度账单对账</h3><div className="flex gap-2"><button className="btn-white text-[#1890ff] border-[#1890ff]"><Upload size={14}/> 导入账单</button><button className="btn-primary">自动对账</button></div></div>
+       <table className="w-full text-sm text-left border border-gray-200"><thead className="bg-[#fafafa] text-gray-600"><tr><th className="px-4 py-3">媒体</th><th className="px-4 py-3">代理商</th><th className="px-4 py-3 text-right">系统金额</th><th className="px-4 py-3 text-right">账单金额</th><th className="px-4 py-3 text-right">差异</th><th className="px-4 py-3 text-center">状态</th><th className="px-4 py-3 text-center">操作</th></tr></thead><tbody className="divide-y divide-gray-200">{reconData.map((r, i) => <tr key={i} className="hover:bg-[#f0f9ff]"><td className="px-4 py-3">{r.media}</td><td className="px-4 py-3">{r.agency}</td><td className="px-4 py-3 text-right font-mono">{formatCurrency(r.sysAmount)}</td><td className="px-4 py-3 text-right font-mono">{formatCurrency(r.billAmount)}</td><td className={`px-4 py-3 text-right font-mono font-bold ${r.diff !== 0 ? 'text-red-600' : 'text-gray-300'}`}>{r.diff !== 0 ? formatCurrency(r.diff) : '-'}</td><td className="px-4 py-3 text-center">{r.diff === 0 ? <span className="text-green-600 flex items-center justify-center gap-1"><CheckCircle size={14}/> 平账</span> : <span className="text-red-600 flex items-center justify-center gap-1"><AlertCircle size={14}/> 差异</span>}</td><td className="px-4 py-3 text-center text-[#1890ff] cursor-pointer hover:underline" onClick={() => handleReconAction(r.id, r.diff === 0 ? 'view' : 'process')}>{r.diff === 0 ? '查看' : '处理'}</td></tr>)}</tbody></table>
+    </div>
+  );
+
+  const renderSplitPage = (type) => (
+    <div className="bg-white rounded shadow-sm p-4 flex-1 flex flex-col animate-in fade-in zoom-in duration-300">
+       <h3 className="font-bold text-gray-800 mb-4 pb-2 border-b flex items-center gap-2">{type === 'prov' ? <Layers size={18} className="text-[#1890ff]"/> : <Receipt size={18} className="text-green-600"/>}{type === 'prov' ? '暂估主体拆分 (Provisional Split)' : '实际付款申请拆分 (Payment Request Split)'}</h3>
+       <div className="flex flex-wrap items-center gap-4 mb-4 pb-4 border-b border-dashed border-gray-200"><div className="flex items-center gap-2"><label className="text-sm font-bold text-gray-700 flex items-center gap-1"><Gamepad2 size={14}/> 项目:</label><select className="input-std w-48 bg-[#e6f7ff] border-[#1890ff] text-[#1890ff] font-medium" value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)}>{MOCK_PROJECTS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div><div className="ml-auto flex gap-2"><button className="btn-primary" onClick={() => notify(`已切换到项目 ${MOCK_PROJECTS.find(p => p.id === selectedProject)?.name}`, 'success')}><Search size={14}/> 查询</button></div></div>
+       <div className="mb-6"><div className="flex justify-between items-end mb-2"><div className="text-sm font-bold text-gray-800 flex items-center gap-2">运营主体资金池监控<span className="text-xs font-normal text-gray-500 ml-2">* 研发兜底主体不在此列示</span></div></div><div className="border border-gray-200 rounded overflow-hidden"><table className="w-full text-xs text-left"><thead className="bg-gray-50 text-gray-500 font-medium"><tr><th className="px-4 py-2 w-16 text-center">优先级</th><th className="px-4 py-2">运营主体</th><th className="px-4 py-2 text-right">总限额</th><th className="px-4 py-2 text-right text-gray-400">他项已用</th><th className="px-4 py-2 text-right font-bold text-[#1890ff] bg-blue-50 border-x border-blue-100">本表分配</th><th className="px-4 py-2 text-right">剩余可用</th><th className="px-4 py-2 w-40 text-center">水位</th></tr></thead><tbody className="divide-y divide-gray-200 bg-white">{opPools.map((pool) => <tr key={pool.id} className="hover:bg-gray-50"><td className="px-4 py-2 text-center text-gray-500">{pool.priority}</td><td className="px-4 py-2 font-medium">{pool.name}</td><td className="px-4 py-2 text-right font-mono">{formatCurrency(pool.totalLimit)}</td><td className="px-4 py-2 text-right font-mono text-gray-400">{formatCurrency(pool.usedByOthers)}</td><td className="px-4 py-2 text-right font-mono font-bold text-[#1890ff] bg-blue-50 border-x border-blue-100">{formatCurrency(pool.currentAllocated)}</td><td className={`px-4 py-2 text-right font-mono font-bold ${pool.remaining < 0 ? 'text-red-500' : 'text-green-600'}`}>{formatCurrency(pool.remaining)}</td><td className="px-4 py-2 align-middle"><div className="w-full h-2 bg-gray-100 rounded-full flex overflow-hidden"><div className="h-full bg-gray-300" style={{width: `${(pool.usedByOthers / pool.totalLimit) * 100}%`}}></div><div className={`h-full ${pool.remaining < 0 ? 'bg-red-500' : 'bg-[#1890ff]'}`} style={{width: `${(pool.currentAllocated / pool.totalLimit) * 100}%`}}></div></div></td></tr>)}</tbody></table></div></div>
+       <div className="flex justify-between items-center mb-3"><div className="text-sm font-bold text-gray-700 flex items-center gap-2"><FileText size={16} className="text-[#1890ff]"/> {type === 'prov' ? '待拆分明细' : '待确认付款申请'}</div><div className="flex gap-2"><button onClick={handleAutoAllocate} className="btn-white text-[#1890ff] border-[#1890ff]"><Coins size={14}/> 智能一键分配</button><button className="btn-white" onClick={handleOneClickBalance}><RefreshCcw size={14}/> 一键补差</button>{type === 'prov' ? <button className="btn-primary" onClick={() => openConfirm('确认生成暂估凭证', '将向外部系统写入暂估凭证，确认继续？', () => handleGenerateFromSplit('prov'))}><Save size={14}/> 生成暂估凭证</button> : <button className="btn-primary bg-green-600 hover:bg-green-700" onClick={() => openConfirm('确认生成付款申请', '将发起付款申请流程，确认继续？', () => handleGenerateFromSplit('actual'))}><CheckSquare size={14}/> 生成付款申请单</button>}</div></div>
+      <div className="border border-gray-200 rounded overflow-hidden flex-1"><table className="w-full text-xs text-left"><thead className="bg-[#fafafa] border-b border-gray-200 text-gray-600"><tr><th className="px-4 py-3 w-8"></th><th className="px-4 py-3 font-medium">归属项目</th><th className="px-4 py-3 font-medium">媒体 / 代理商</th><th className="px-4 py-3 font-medium text-right">{type==='prov' ? '原始净消耗' : '确认结算金额'}</th><th className="px-4 py-3 font-medium">拆分详情 (含研发)</th><th className="px-4 py-3 font-medium text-right">已分配总额</th><th className="px-4 py-3 font-medium text-center">状态</th></tr></thead><tbody className="divide-y divide-gray-200">{rows.map(row => { const totalAllocated = row.allocations.reduce((sum, a) => sum + a.amount, 0); const isMatch = Math.abs(totalAllocated - row.netCost) < 0.01; const isExpanded = expandedRowId === row.id; const isInvalid = invalidRows.includes(row.id); return (<React.Fragment key={row.id}><tr className={`hover:bg-[#e6f7ff] cursor-pointer ${isExpanded ? 'bg-[#e6f7ff]' : 'bg-white'} ${isInvalid ? 'ring-1 ring-red-300' : ''}`} onClick={() => setExpandedRowId(isExpanded ? null : row.id)}><td className="px-4 py-3 text-center text-gray-400">{isExpanded ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</td><td className="px-4 py-3 font-medium text-gray-900">{row.projectName}</td><td className="px-4 py-3"><div className="text-gray-900">{row.media}</div><div className="text-[10px] text-gray-500">{row.agency}</div></td><td className="px-4 py-3 text-right font-mono text-gray-700">{formatCurrency(row.netCost)}</td><td className="px-4 py-3"><div className="flex gap-2 flex-wrap">{row.allocations.map((alloc, idx) => (<div key={idx} className={`flex items-center text-[10px] border rounded px-2 py-0.5 ${alloc.type === '运营' ? 'bg-blue-50 border-blue-100 text-blue-700' : 'bg-gray-100 border-gray-200 text-gray-600'}`}><span className="mr-1">{alloc.entityName}:</span><span className="font-mono">¥{formatCurrency(alloc.amount)}</span></div>))}</div></td><td className={`px-4 py-3 text-right font-mono ${!isMatch ? 'text-red-500 font-bold' : 'text-gray-600'}`}>{formatCurrency(totalAllocated)}</td><td className="px-4 py-3 text-center">{isMatch ? <CheckCircle size={16} className="text-[#52c41a] mx-auto"/> : <AlertCircle size={16} className="text-[#ff4d4f] mx-auto"/>}</td></tr>{isExpanded && (<tr className="bg-[#f9f9f9] shadow-inner"><td colSpan={7} className="p-4 pl-12 border-b border-gray-200"><div className="bg-white border border-gray-200 rounded p-4 max-w-4xl shadow-sm"><div className="flex justify-between items-center mb-3"><div className="text-sm font-bold text-gray-800">手动拆分配置</div><div className="text-xs text-gray-500">待分配: <span className={(row.netCost - totalAllocated) !== 0 ? 'text-red-500 font-bold' : 'text-green-600'}>¥ {formatCurrency(row.netCost - totalAllocated)}</span></div></div><table className="w-full text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="px-3 py-2 text-left">接收主体</th><th className="px-3 py-2 text-left">类型</th><th className="px-3 py-2 text-right">金额</th><th className="px-3 py-2 text-center w-10">操作</th></tr></thead><tbody className="divide-y divide-gray-100">{row.allocations.map((alloc, idx) => (<tr key={idx} onClick={(e) => e.stopPropagation()}><td className="px-3 py-2"><select className="input-std w-full" value={alloc.entityId} onChange={(e)=>handleAllocationChange(row.id, idx, 'entityId', e.target.value)}>{opPools.map(p=><option key={p.id} value={p.id}>{p.priority}. {p.name}</option>)}<option value={RD_ENTITY.id}>{RD_ENTITY.name}</option></select></td><td className="px-3 py-2"><span className={`px-2 py-0.5 rounded text-[10px] ${alloc.type==='运营'?'bg-blue-100 text-blue-700':'bg-gray-100 text-gray-600'}`}>{alloc.type}</span></td><td className="px-3 py-2 text-right"><input type="number" className={`input-std w-32 text-right ${invalidRows.includes(row.id) ? 'border-red-300' : ''}`} value={alloc.amount} onChange={(e)=>handleAllocationChange(row.id, idx, 'amount', e.target.value)} onClick={(e) => e.stopPropagation()}/></td><td className="px-3 py-2 text-center"><Trash2 size={14} className="text-gray-400 cursor-pointer hover:text-red-500" onClick={(e)=>{e.stopPropagation(); handleDeleteAllocation(row.id, idx);}}/></td></tr>))}<tr><td colSpan={4} className="px-3 py-2 text-center"><button className="text-[#1890ff] hover:underline flex items-center justify-center gap-1 w-full" onClick={(e)=>{e.stopPropagation(); handleAddAllocation(row.id);}}><Plus size={12}/> 添加明细</button></td></tr></tbody></table>{type === 'actual' && (<div className="mt-3 bg-yellow-50 border border-yellow-200 p-2 rounded flex items-start gap-2"><ArrowUpRight size={14} className="text-yellow-600 mt-0.5"/><div className="text-xs text-yellow-700"><strong>付款申请预览：</strong> 供应商需向 [波克城市] 发起请款 ¥{formatCurrency(totalAllocated)}。</div></div>)}</div></td></tr>)}</React.Fragment>);})}</tbody></table></div>
+    </div>
+  );
+
+  const renderProvOps = () => (
+    <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300 flex-1 flex flex-col">
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="font-bold text-gray-800 flex items-center gap-2"><Send size={18} className="text-[#1890ff]"/> 暂估操作 (推送/撤回)</h3>
+        <div className="flex gap-2">
+          <select className="input-std" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="ALL">全部状态</option>
+            <option value="pending">待处理</option>
+            <option value="processing">处理中</option>
+            <option value="done">已完成</option>
+            <option value="revoked">已撤回</option>
+            <option value="failed">失败</option>
+          </select>
+          <input type="month" className="input-std" defaultValue="2025-05"/>
+          <button className="btn-primary" onClick={() => notify('暂估操作查询完成（原型态）', 'success')}><Search size={14}/> 查询</button>
+        </div>
+      </div>
+      <div className="border border-gray-200 rounded overflow-hidden flex-1">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-[#fafafa] text-gray-600 font-medium">
+            <tr>
+              <th className="px-4 py-3">项目</th>
+              <th className="px-4 py-3">结算主体</th>
+              <th className="px-4 py-3 text-right">暂估金额</th>
+              <th className="px-4 py-3 text-center" title="蓝=处理中 绿=已完成 橙=待处理 红=失败 灰=草稿/已撤回">状态</th>
+              <th className="px-4 py-3 text-center bg-blue-50 w-48">金蝶暂估凭证 (回执)</th>
+              <th className="px-4 py-3 text-center w-32">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {provOpsData
+              .filter((item) => statusFilter === 'ALL' || normalizeStatus(item.status) === statusFilter)
+              .map((item) => (
+                <tr key={item.id} className="hover:bg-[#f0f9ff]">
+                  <td className="px-4 py-3 font-medium">{item.project}</td>
+                  <td className="px-4 py-3">{item.entity}</td>
+                  <td className="px-4 py-3 text-right font-mono font-medium">{formatCurrency(item.amount)}</td>
+                  <td className="px-4 py-3 text-center">{renderStatusTag(item.status)}</td>
+                  <td className="px-4 py-3 text-center bg-blue-50 font-mono text-blue-700 font-medium select-all">
+                    {item.voucherNo !== '-' ? <span className="flex items-center justify-center gap-2 cursor-pointer hover:underline" onClick={() => openReceiptDrawer({ source: '金蝶暂估', code: item.voucherNo, syncTime: item.syncTime, requestId: item.requestId, failReason: item.failReason, payload: item })}>{item.voucherNo} <ExternalLink size={12}/></span> : '-'}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {item.status === 'pending' ? (
+                      <button onClick={() => openConfirm('确认推送金蝶', `将推送 [${item.project}] 暂估数据，确认继续？`, () => handlePushVoucher(item.id))} className="px-3 py-1 bg-[#1890ff] text-white rounded text-xs hover:bg-[#40a9ff] shadow-sm flex items-center justify-center gap-1 mx-auto"><Upload size={10}/> 推送金蝶</button>
+                    ) : (
+                      <button className="px-3 py-1 bg-white border border-red-200 text-red-600 rounded text-xs hover:bg-red-50 flex items-center justify-center gap-1 mx-auto" onClick={() => openConfirm('确认撤回凭证', `将撤回凭证 [${item.voucherNo}]，确认继续？`, () => handleRevokeVoucher(item.id))}><RotateCcw size={10}/> 撤回</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
+  const renderActualOps = () => (
+    <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300 flex-1 flex flex-col">
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="font-bold text-gray-800 flex items-center gap-2"><Briefcase size={18} className="text-[#1890ff]"/> 结算操作 (BPM请款)</h3>
+        <div className="flex gap-2 text-xs text-gray-500 items-center">
+          <select className="input-std" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="ALL">全部状态</option>
+            <option value="draft">草稿</option>
+            <option value="pending">待处理</option>
+            <option value="processing">处理中</option>
+            <option value="done">已完成</option>
+            <option value="failed">失败</option>
+          </select>
+          <AlertCircle size={12} className="text-orange-500 mr-1"/> 发起后将自动获取 BPM 单号
+        </div>
+      </div>
+      <div className="border border-gray-200 rounded overflow-hidden flex-1">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-[#fafafa] text-gray-600 font-medium">
+            <tr>
+              <th className="px-4 py-3">媒体</th>
+              <th className="px-4 py-3 text-right">确认金额</th>
+              <th className="px-4 py-3 w-56">结算供应商 (可调整)</th>
+              <th className="px-4 py-3 text-center" title="蓝=处理中 绿=已完成 橙=待处理 红=失败 灰=草稿/已撤回">BPM 状态</th>
+              <th className="px-4 py-3 text-center bg-orange-50 w-40">BPM 请款单号 (回执)</th>
+              <th className="px-4 py-3 text-center w-28">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {actualOpsData
+              .filter((item) => statusFilter === 'ALL' || normalizeStatus(item.bpmStatus) === statusFilter)
+              .map((item) => {
+                const agency = agencyData.find(a => a.code === item.agencyCode);
+                return (
+                  <tr key={item.id} className="hover:bg-[#f0f9ff]">
+                    <td className="px-4 py-3"><div>{item.media}</div><div className="text-[10px] text-gray-500">{item.agencyName}</div></td>
+                    <td className="px-4 py-3 text-right font-mono font-bold text-gray-800">{formatCurrency(item.confirmAmount)}</td>
+                    <td className="px-4 py-3">
+                      {item.bpmStatus === 'draft' ? (
+                        <select className="input-std w-full text-[11px]" value={item.selectedVendorId} onChange={(e) => { setActualOpsData(prev => prev.map(p => p.id === item.id ? { ...p, selectedVendorId: e.target.value } : p)); notify('已切换供应商', 'success'); }}>
+                          {agency?.vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                        </select>
+                      ) : <span className="text-gray-600 truncate block w-56 text-[11px]">{agency?.vendors.find(v=>v.id===item.selectedVendorId)?.name}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-center">{renderStatusTag(item.bpmStatus)}</td>
+                    <td className="px-4 py-3 text-center bg-orange-50 font-mono text-orange-700 font-medium">{item.payReqNo !== '-' ? <span className="underline cursor-pointer" onClick={() => openReceiptDrawer({ source: 'BPM请款', code: item.payReqNo, syncTime: item.syncTime, requestId: item.requestId, failReason: item.failReason, payload: item })}>{item.payReqNo}</span> : <span className="text-gray-300">-</span>}</td>
+                    <td className="px-4 py-3 text-center"><button onClick={() => openConfirm('确认发起请款', `将发起 [${item.media}] 的 BPM 请款流程，确认继续？`, () => handleInitiateBPM(item.id))} disabled={item.bpmStatus !== 'draft'} className={`px-3 py-1 rounded text-[10px] shadow-sm flex items-center justify-center gap-1 mx-auto ${item.bpmStatus === 'draft' ? 'bg-[#1890ff] text-white hover:bg-[#40a9ff]' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}><Send size={10}/> 发起请款</button></td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
+  const renderSettlementReport = () => (
+    <div className="bg-white rounded shadow-sm p-4 animate-in fade-in zoom-in duration-300 flex-1 flex flex-col">
+       <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-gray-800 flex items-center gap-2"><ClipboardList size={18} className="text-[#1890ff]"/> 结算查询报表</h3><div className="flex gap-2"><button className="btn-primary" onClick={() => openConfirm('确认同步 BPM 状态', '将同步全部记录状态，可能耗时数秒，确认继续？', handleSyncBPM)} disabled={isSyncing}><RefreshCcw size={14} className={isSyncing ? 'animate-spin' : ''}/> {isSyncing ? '同步中' : '同步 BPM 状态'}</button></div></div>
+       <div className="border border-gray-200 rounded overflow-hidden flex-1"><table className="w-full text-xs text-left"><thead className="bg-[#fafafa] text-gray-600 font-medium"><tr><th className="px-3 py-3 w-16">期间</th><th className="px-3 py-3">项目</th><th className="px-3 py-3">媒体 / 代理商</th><th className="px-3 py-3 text-center bg-blue-50">金蝶暂估凭证</th><th className="px-3 py-3 text-center bg-green-50">实际凭证</th><th className="px-3 py-3 text-center bg-orange-50">BPM 请款单号</th><th className="px-3 py-3">发票号码</th><th className="px-3 py-3 text-right">发票金额</th><th className="px-3 py-3 text-center">进项认证</th><th className="px-3 py-3 text-center">BPM 状态</th></tr></thead>
+             <tbody className="divide-y divide-gray-200">{MOCK_SETTLEMENT_REPORT.map((rpt, i) => <tr key={i} className="hover:bg-[#f0f9ff]"><td className="px-3 py-2 text-gray-500">{rpt.period}</td><td className="px-3 py-2 font-medium">{rpt.project}</td><td className="px-3 py-2"><div className="text-gray-900">{rpt.media}</div><div className="text-[10px] text-gray-500">{rpt.agency}</div></td><td className="px-3 py-2 text-center bg-blue-50 font-mono text-blue-700">{rpt.provVoucher}</td><td className="px-3 py-2 text-center bg-green-50 font-mono text-green-700">{rpt.actualVoucher}</td><td className="px-3 py-2 text-center bg-orange-50 font-mono text-orange-700 underline">{rpt.payReqNo}</td><td className="px-3 py-2 font-mono text-gray-600">{rpt.invoiceNo}</td><td className="px-3 py-2 text-right font-mono font-medium">{formatCurrency(rpt.invoiceAmount)}</td><td className="px-3 py-2 text-center"><span className={`text-[10px] flex items-center justify-center gap-1 ${rpt.vatAuthStatus === '已认证' ? 'text-green-600' : 'text-gray-400'}`}><FileBadge size={10}/> {rpt.vatAuthStatus}</span></td><td className="px-3 py-2 text-center"><span className="px-2 py-0.5 rounded text-[10px] bg-green-100 text-green-700">{rpt.bpmStatus}</span></td></tr>)}</tbody>
+       </table></div>
+    </div>
+  );
+
+  const renderOverseas = () => <div className="bg-white rounded shadow-sm p-4 h-full flex flex-col items-center justify-center text-gray-400"><Globe size={64} className="mb-4 text-gray-200"/><p>海外模块页面建设中... (Overseas Pages)</p></div>;
+
+  // --- Router ---
+  const renderMainContent = () => {
+    if (activePage.startsWith('dom_config') || activePage.startsWith('dom_media') || activePage.startsWith('dom_agency') || activePage.startsWith('dom_project') || activePage.startsWith('dom_advertiser')) return renderConfigContent();
+    if (activePage.startsWith('dom_source')) return renderDataSource();
+    if (activePage === 'dom_prov_bill') return renderProvBill();
+    if (activePage === 'dom_prov_split') return renderSplitPage('prov');
+    if (activePage === 'dom_prov_ops') return renderProvOps();
+    if (activePage === 'dom_actual_recon') return renderActualRecon();
+    if (activePage === 'dom_actual_split') return renderSplitPage('actual');
+    if (activePage === 'dom_actual_ops') return renderActualOps();
+    if (activePage === 'dom_settlement_report') return renderSettlementReport();
+    if (activePage.startsWith('ovs_')) return renderOverseas();
+    return renderConfigContent();
+  };
+
+  const pageLabelMap = {
+    dom_media: '媒体信息管理',
+    dom_agency: '代理商与供应商',
+    dom_project: '项目与主体配置',
+    dom_advertiser: '广告主管理',
+    dom_source_list: '投放数据明细',
+    dom_source_monitor: '异常监控中心',
+    dom_prov_bill: '月度暂估账单',
+    dom_prov_split: '暂估主体拆分',
+    dom_prov_ops: '暂估操作',
+    dom_actual_recon: '月度账单对账',
+    dom_actual_split: '实际付款拆分',
+    dom_actual_ops: '结算操作',
+    dom_settlement_report: '结算查询报表',
+  };
+  const currentPageLabel = pageLabelMap[activePage] || activePage;
+
+  return (
+    <div className="flex h-screen bg-[#f0f2f5] font-sans text-[#333]">
+      <style>{`.btn-primary { padding: 0.375rem 0.75rem; background: #1890ff; color: #fff; font-size: 12px; border-radius: 0.25rem; display: inline-flex; align-items: center; gap: 0.25rem; transition: background-color .2s; border: 1px solid transparent; cursor: pointer; } .btn-primary:hover { background: #40a9ff; } .btn-primary:disabled { opacity: .6; cursor: not-allowed; } .btn-white { padding: 0.375rem 0.75rem; background: #fff; border: 1px solid #d1d5db; color: #4b5563; font-size: 12px; border-radius: 0.25rem; display: inline-flex; align-items: center; gap: 0.25rem; transition: all .2s; cursor: pointer; } .btn-white:hover { border-color: #1890ff; color: #1890ff; } .input-std { border: 1px solid #d1d5db; border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: 14px; transition: all .2s; } .input-std:focus { border-color: #1890ff; outline: none; } .tag-blue { padding: 0.125rem 0.5rem; background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; border-radius: 0.25rem; font-size: 12px; } .tag-gray { padding: 0.125rem 0.5rem; background: #f5f5f5; color: #8c8c8c; border: 1px solid #d9d9d9; border-radius: 0.25rem; font-size: 12px; } .sidebar-scroll::-webkit-scrollbar { width: 4px; } .sidebar-scroll::-webkit-scrollbar-thumb { background: #334; border-radius: 2px; }`}</style>
+      <div className="w-[240px] bg-[#001529] flex flex-col h-full shadow-xl flex-none z-20"><div className="h-12 flex items-center px-4 bg-[#002140] shadow-sm"><div className="font-bold text-base text-white">Settlement V19.2</div></div><div className="flex-1 overflow-y-auto py-2 sidebar-scroll">{MENU_ITEMS.map(group => (<div key={group.key}><div className="flex items-center justify-between px-4 py-3 text-[#fff] bg-[#1d2d3e] font-bold text-xs cursor-pointer border-b border-[#001529]" onClick={() => toggleMenu(group.key)}><div className="flex items-center gap-2">{group.icon}{group.label}</div>{expandedMenus.includes(group.key) ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</div>{expandedMenus.includes(group.key) && (<div className="bg-[#000c17]">{group.children.map(subGroup => (<div key={subGroup.key}><div className="flex items-center px-4 py-3 pl-8 text-[#a6adb4] text-sm cursor-pointer hover:text-white" onClick={() => toggleMenu(subGroup.key)}><div className="flex items-center gap-2">{subGroup.icon}{subGroup.label}</div></div>{expandedMenus.includes(subGroup.key) && subGroup.children && (<div className="bg-[#000c17]">{subGroup.children.map(item => (<div key={item.key} onClick={() => setActivePage(item.key)} className={`pl-14 pr-4 py-2.5 text-xs cursor-pointer flex justify-between items-center ${activePage === item.key ? 'bg-[#1890ff] text-white font-medium' : 'text-[#8b9299] hover:text-white hover:bg-[#001529]'}`}><div className="flex items-center gap-2">{item.isNew && <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>}<span>{item.label}</span></div>{item.isCore && activePage !== item.key && <div className="w-1.5 h-1.5 rounded-full bg-[#1890ff]"></div>}</div>))}</div>)}</div>))}</div>)}</div>))}</div></div>
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <header className="h-12 bg-white border-b border-gray-200 flex justify-between items-center px-4 shadow-sm z-10">
+          <div className="flex items-center gap-4"><Menu size={18} className="text-gray-500"/><div className="text-sm font-medium text-gray-500">当前位置: <span className="text-[#1890ff]">国内投放模块 / {currentPageLabel}</span></div></div>
+          <div className="flex items-center gap-4 text-gray-600 text-sm"><Bell size={16}/><span>管理员</span></div>
+        </header>
+        <main className="flex-1 overflow-auto p-4 relative flex flex-col gap-3">
+          {latestTask && (
+            <div className="bg-white border border-blue-100 rounded p-3 text-xs text-gray-600 flex justify-between">
+              <div>最近任务：<span className="font-semibold text-gray-800">{latestTask.taskName}</span> ｜ 时间：{latestTask.runAt} ｜ 操作人：{latestTask.operator}</div>
+              <div className="font-mono">成功 {latestTask.success}/{latestTask.total}，失败 {latestTask.fail}</div>
+            </div>
+          )}
+          {renderMainContent()}
+        </main>
+      </div>
+      {showRawDrawer && (<div className="fixed inset-0 z-50 flex justify-end bg-black bg-opacity-20"><div className="w-[520px] bg-white shadow-2xl animate-in slide-in-from-right duration-200 flex flex-col"><div className="p-4 border-b flex justify-between items-center bg-[#fafafa]"><h3 className="font-bold text-gray-800">源数据详情</h3><XCircle size={18} className="cursor-pointer text-gray-400 hover:text-gray-600" onClick={() => setShowRawDrawer(false)}/></div><div className="p-4 space-y-4"><div className="text-xs text-gray-500">以下为当前行 JSON 快照</div><pre className="bg-gray-900 text-green-400 text-xs p-3 rounded overflow-x-auto">{JSON.stringify(selectedRawData, null, 2)}</pre></div></div></div>)}
+      {showRebateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30 backdrop-blur-sm">
+           <div className="bg-white rounded w-[600px] shadow-lg flex flex-col">
+              <div className="p-4 border-b flex justify-between items-center bg-[#fafafa]">
+                 <h3 className="font-bold text-gray-700">返点政策管理 - {selectedAgency?.name}</h3>
+                 <XCircle size={18} className="cursor-pointer text-gray-400" onClick={() => setShowRebateModal(false)}/>
+              </div>
+              <div className="p-6 space-y-4">
+                 <div className="flex justify-between items-center bg-green-50 p-3 rounded border border-green-200"><span className="text-sm font-bold text-green-800">当前生效：{selectedAgency?.rebate || '-'}</span><span className="text-xs text-green-600">有效期至 {rebateForm.endDate}</span></div>
+                 <div className="grid grid-cols-2 gap-3">
+                   <div>
+                     <div className="text-xs text-gray-500 mb-1">新返点比例</div>
+                     <input className="input-std w-full" value={rebateForm.rebate} onChange={(e) => setRebateForm(prev => ({ ...prev, rebate: e.target.value }))} placeholder="例如 4.80%" />
+                   </div>
+                   <div>
+                     <div className="text-xs text-gray-500 mb-1">失效日期</div>
+                     <input type="date" className="input-std w-full" value={rebateForm.endDate} onChange={(e) => setRebateForm(prev => ({ ...prev, endDate: e.target.value }))} />
+                   </div>
+                 </div>
+                 <h4 className="text-xs font-bold text-gray-500 uppercase mt-4">历史版本</h4>
+                 <table className="w-full text-xs text-left"><thead className="bg-gray-50"><tr><th className="p-2">比例</th><th className="p-2">有效期</th><th className="p-2">状态</th></tr></thead><tbody><tr><td className="p-2">4.50%</td><td className="p-2">2024-01-01 ~ 2024-12-31</td><td className="p-2 text-gray-400">已过期</td></tr><tr><td className="p-2">{selectedAgency?.rebate}</td><td className="p-2">2025-01-01 ~ {rebateForm.endDate}</td><td className="p-2 text-green-600">生效中</td></tr></tbody></table>
+                 <div className="flex justify-end gap-2 pt-2"><button className="btn-white" onClick={() => setShowRebateModal(false)}>取消</button><button className="btn-primary" onClick={saveRebatePolicy}>保存政策</button></div>
+              </div>
+           </div>
+        </div>
+      )}
+      {showVendorModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
+          <div className="bg-white rounded w-[640px] shadow-lg flex flex-col">
+            <div className="p-4 border-b flex justify-between items-center bg-[#fafafa]">
+              <h3 className="font-bold text-gray-700">供应商配置 - {selectedAgency?.name}</h3>
+              <XCircle size={18} className="cursor-pointer text-gray-400" onClick={() => setShowVendorModal(false)} />
+            </div>
+            <div className="p-6">
+              <table className="w-full text-xs border border-gray-200">
+                <thead className="bg-gray-50"><tr><th className="p-2 text-left">供应商ID</th><th className="p-2 text-left">供应商名称</th><th className="p-2 text-center">默认</th></tr></thead>
+                <tbody className="divide-y divide-gray-100">{selectedAgency?.vendors.map(v => <tr key={v.id}><td className="p-2 font-mono">{v.id}</td><td className="p-2">{v.name}</td><td className="p-2 text-center">{v.isDefault ? '是' : '否'}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <div className="p-3 border-t flex justify-end gap-2 bg-[#fafafa]"><button className="btn-white" onClick={() => setShowVendorModal(false)}>关闭</button><button className="btn-primary" onClick={() => { setShowVendorModal(false); notify('供应商配置已保存（原型态）', 'success'); }}>保存</button></div>
+          </div>
+        </div>
+      )}
+      {showAIModal && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30"><div className="bg-white rounded w-[500px] shadow-lg flex flex-col"><div className="p-3 border-b flex justify-between items-center bg-gradient-to-r from-purple-50 to-white"><div className="flex items-center gap-2 font-bold text-purple-700"><Sparkles size={16}/> Gemini 智能导入</div><XCircle size={18} className="cursor-pointer text-gray-400" onClick={() => setShowAIModal(false)}/></div><div className="p-4"><textarea value={aiInputText} onChange={(e) => setAiInputText(e.target.value)} className="w-full border p-2 text-sm h-32" placeholder="粘贴文本..."/></div><div className="p-3 border-t flex justify-end gap-2 bg-[#fafafa]"><button className="btn-white" onClick={() => setShowAIModal(false)}>取消</button><button className="btn-primary bg-purple-600" onClick={handleAIParse}>开始解析</button></div></div></div>)}
+      {showReceiptDrawer && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black bg-opacity-20">
+          <div className="w-[540px] bg-white shadow-2xl flex flex-col">
+            <div className="p-4 border-b flex justify-between items-center bg-[#fafafa]">
+              <h3 className="font-bold text-gray-800">外部回执详情</h3>
+              <XCircle size={18} className="cursor-pointer text-gray-400 hover:text-gray-600" onClick={() => setShowReceiptDrawer(false)} />
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div><span className="text-gray-500">来源：</span>{selectedReceipt?.source}</div>
+                <div><span className="text-gray-500">单号：</span><span className="font-mono">{selectedReceipt?.code}</span></div>
+                <div><span className="text-gray-500">请求流水号：</span><span className="font-mono">{selectedReceipt?.requestId}</span></div>
+                <div><span className="text-gray-500">最后同步时间：</span>{selectedReceipt?.syncTime}</div>
+              </div>
+              <div><span className="text-gray-500">失败原因：</span>{selectedReceipt?.failReason || '-'}</div>
+              <div className="text-gray-500">请求参数摘要</div>
+              <pre className="bg-gray-900 text-green-400 rounded p-3 overflow-x-auto">{JSON.stringify(selectedReceipt?.payload || {}, null, 2)}</pre>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmState.open && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black bg-opacity-30">
+          <div className="bg-white rounded w-[460px] shadow-lg">
+            <div className="p-4 border-b font-semibold text-gray-800">{confirmState.title}</div>
+            <div className="p-4 text-sm text-gray-600">{confirmState.content}</div>
+            <div className="p-3 border-t flex justify-end gap-2 bg-[#fafafa]">
+              <button className="btn-white" onClick={closeConfirm}>取消</button>
+              <button className="btn-primary" onClick={runConfirmedAction}>确认执行</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {toast && (
+        <div className="fixed top-4 right-4 z-[80]">
+          <div className={`px-3 py-2 rounded shadow text-xs ${toast.type === 'warning' ? 'bg-orange-50 text-orange-700 border border-orange-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>{toast.message}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<SettlementSystemFinal />);
+  </script>
+</body>
+</html>
